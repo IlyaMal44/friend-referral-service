@@ -47,8 +47,20 @@ public final class ApiRoutes {
                     .toList();
             Json.write(ctx, 200, body);
         });
+        app.get("/friend-requests/outgoing", ctx -> {
+            long userId = auth.authenticate(ctx);
+            List<FriendRequestResponse> body = friendRequests.outgoing(userId).stream()
+                    .map(FriendRequestResponse::from)
+                    .toList();
+            Json.write(ctx, 200, body);
+        });
         app.post("/friend-requests/{id}/accept", ctx -> decide(ctx, true));
         app.post("/friend-requests/{id}/reject", ctx -> decide(ctx, false));
+        app.post("/friend-requests/{id}/cancel", ctx -> {
+            long actorId = auth.authenticate(ctx);
+            long requestId = pathId(ctx.pathParam("id"));
+            Json.write(ctx, 200, FriendRequestResponse.from(friendRequests.cancel(actorId, requestId)));
+        });
 
         app.get("/friends", ctx -> {
             long userId = auth.authenticate(ctx);
