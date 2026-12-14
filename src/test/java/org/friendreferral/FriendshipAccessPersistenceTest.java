@@ -94,11 +94,13 @@ class FriendshipAccessPersistenceTest {
         String dbPath = dbDirectory.resolve("db").toString();
         String inviteeCode;
         long invitee;
+        long pendingId;
         try (App.RunningServer first = App.start(0, dbPath)) {
             invitee = register(first, "user6", "DEMO0001", 200).path("id").asLong();
             inviteeCode = referralCode(first, invitee);
             long requestId = send(first, INVITER, invitee).path("id").asLong();
             decide(first, invitee, requestId, "accept", 200);
+            pendingId = send(first, invitee, OTHER_USER).path("id").asLong();
         }
         try (App.RunningServer second = App.start(0, dbPath)) {
             assertEquals(inviteeCode, referralCode(second, invitee));
@@ -106,6 +108,11 @@ class FriendshipAccessPersistenceTest {
             assertEquals(1, invitees(second, INVITER).path("count").asInt());
             assertEquals(1, friends(second, INVITER).size());
             assertEquals(invitee, friends(second, INVITER).get(0).path("id").asLong());
+
+            JsonNode pending = incoming(second, OTHER_USER);
+            assertEquals(1, pending.size());
+            assertEquals(pendingId, pending.get(0).path("id").asLong());
+            assertEquals("pending", pending.get(0).path("status").asText());
         }
     }
 
