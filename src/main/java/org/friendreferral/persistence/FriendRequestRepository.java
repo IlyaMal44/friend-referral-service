@@ -69,6 +69,27 @@ public final class FriendRequestRepository {
         }
     }
 
+    public List<FriendRequest> listOutgoing(Connection connection, long senderId) {
+        String sql = """
+                SELECT id, sender_id, addressee_id, status
+                FROM friend_requests
+                WHERE sender_id = ?
+                ORDER BY id
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, senderId);
+            try (var rows = statement.executeQuery()) {
+                List<FriendRequest> requests = new ArrayList<>();
+                while (rows.next()) {
+                    requests.add(map(rows));
+                }
+                return requests;
+            }
+        } catch (SQLException exception) {
+            throw Sql.wrap(exception);
+        }
+    }
+
     public FriendRequest insertPending(Connection connection, long senderId, long addresseeId) {
         String sql = """
                 INSERT INTO friend_requests(sender_id, addressee_id, status, active_key)
