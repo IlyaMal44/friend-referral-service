@@ -5,7 +5,8 @@ import java.util.Locale;
 public enum RequestStatus {
     PENDING,
     ACCEPTED,
-    REJECTED;
+    REJECTED,
+    CANCELLED;
 
     public String wire() {
         return name().toLowerCase(Locale.ROOT);
