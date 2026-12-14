@@ -11,8 +11,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -211,6 +218,26 @@ class RegistrationReferralTest {
         }
     }
 
+    // Конкурентность: параллельные регистрации не создают дублей и не теряют приглашения.
+    @Test
+    void parallelRegistrationOfSameLoginCreatesExactlyOneUser() throws Exception {
+        try (App.RunningServer server = App.start(0, dbDirectory.resolve("db").toString())) {
+            List<Integer> statuses = raceRegistrations(server, "race", "race", null);
+            statuses.sort(Integer::compareTo);
+            assertEquals(List.of(200, 409), statuses);
+        }
+    }
+
+    @Test
+    void parallelRegistrationBySameCodeKeepsBothInvitees() throws Exception {
+        try (App.RunningServer server = App.start(0, dbDirectory.resolve("db").toString())) {
+            List<Integer> statuses = raceRegistrations(server, "raceA", "raceB", "DEMO0001");
+            statuses.sort(Integer::compareTo);
+            assertEquals(List.of(200, 200), statuses);
+            assertEquals(2, invitees(server, INVITER).path("count").asInt());
+        }
+    }
+
     private JsonNode register(App.RunningServer server, String login, String referralCode,
                               int expectedStatus) throws Exception {
         var body = json.createObjectNode();
@@ -254,5 +281,41 @@ class RegistrationReferralTest {
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         assertEquals(expectedStatus, response.statusCode(), response::body);
         return json.readTree(response.body());
+    }
+
+    private List<Integer> raceRegistrations(App.RunningServer server, String firstLogin,
+                                            String secondLogin, String referralCode) throws Exception {
+        var start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<Integer>> tasks = new ArrayList<>();
+            for (String login : new String[]{firstLogin, secondLogin}) {
+                tasks.add(pool.submit(() -> {
+                    start.await();
+                    return postStatus(server, login, referralCode);
+                }));
+            }
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> task : tasks) {
+                statuses.add(task.get(10, TimeUnit.SECONDS));
+            }
+            return statuses;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private int postStatus(App.RunningServer server, String login, String referralCode) throws Exception {
+        var body = json.createObjectNode();
+        body.put("login", login);
+        if (referralCode != null) {
+            body.put("referralCode", referralCode);
+        }
+        HttpRequest request = request(server, null, "/users")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode();
     }
 }
