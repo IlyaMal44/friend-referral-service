@@ -188,6 +188,18 @@ class RegistrationReferralTest {
     }
 
     @Test
+    void loginIsCaseSensitive() throws Exception {
+        try (App.RunningServer server = App.start(0, dbDirectory.resolve("db").toString())) {
+            JsonNode lower = register(server, "alice", null, 200);
+            JsonNode upper = register(server, "Alice", null, 200);
+            assertNotEquals(lower.path("id").asLong(), upper.path("id").asLong());
+
+            register(server, "alice", null, 409);
+            register(server, "Alice", null, 409);
+        }
+    }
+
+    @Test
     void inviteesListContainsIdsLoginsAndCount() throws Exception {
         try (App.RunningServer server = App.start(0, dbDirectory.resolve("db").toString())) {
             JsonNode empty = invitees(server, OTHER_USER);
