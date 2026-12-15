@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS friend_requests (
 CREATE INDEX IF NOT EXISTS idx_requests_addressee_status ON friend_requests (addressee_id, status);
 CREATE INDEX IF NOT EXISTS idx_requests_pair_status ON friend_requests (sender_id, addressee_id, status);
 
+ALTER TABLE friend_requests DROP CONSTRAINT IF EXISTS chk_requests_status;
+ALTER TABLE friend_requests ADD CONSTRAINT chk_requests_status CHECK (status IN ('pending', 'accepted', 'rejected', 'cancelled'));
+
 CREATE TABLE IF NOT EXISTS friendships (
     user_low_id BIGINT NOT NULL,
     user_high_id BIGINT NOT NULL,
