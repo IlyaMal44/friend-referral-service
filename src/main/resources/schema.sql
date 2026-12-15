@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS friend_requests (
     CONSTRAINT fk_requests_sender FOREIGN KEY (sender_id) REFERENCES users (id),
     CONSTRAINT fk_requests_addressee FOREIGN KEY (addressee_id) REFERENCES users (id),
     CONSTRAINT chk_requests_not_self CHECK (sender_id <> addressee_id),
-    CONSTRAINT chk_requests_status CHECK (status IN ('pending', 'accepted', 'rejected')),
+    CONSTRAINT chk_requests_status CHECK (status IN ('pending', 'accepted', 'rejected', 'cancelled')),
     CONSTRAINT uq_requests_active_key UNIQUE (active_key)
 );
 

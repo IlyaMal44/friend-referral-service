@@ -72,6 +72,37 @@ public final class FriendRequestService {
         return decide(actorId, requestId, FriendRequestPolicy.Action.REJECT);
     }
 
+    public List<FriendRequest> outgoing(long userId) {
+        return database.inTransaction(connection -> requests.listOutgoing(connection, userId));
+    }
+
+    public FriendRequest cancel(long actorId, long requestId) {
+        return database.inTransaction(connection -> {
+            FriendRequest existing = requests.find(connection, requestId).orElseThrow(
+                    () -> ApiException.notFound("REQUEST_NOT_FOUND", "Заявка не найдена")
+            );
+            users.lockPair(connection, existing.senderId(), existing.addresseeId());
+            FriendRequest request = requests.findForUpdate(connection, requestId).orElseThrow(
+                    () -> ApiException.notFound("REQUEST_NOT_FOUND", "Заявка не найдена")
+            );
+            if (request.senderId() != actorId) {
+                throw ApiException.forbidden("Отменить заявку может только отправитель");
+            }
+            FriendRequestPolicy.Effect effect = FriendRequestPolicy.effect(request.status(), FriendRequestPolicy.Action.CANCEL);
+            return switch (effect) {
+                case NO_OP -> request;
+                case CONFLICT -> throw ApiException.conflict(
+                        "DECISION_ALREADY_FINAL",
+                        "Нельзя отменить уже решённую заявку"
+                );
+                case APPLY -> {
+                    requests.updateStatus(connection, request.id(), RequestStatus.CANCELLED);
+                    yield request.withStatus(RequestStatus.CANCELLED);
+                }
+            };
+        });
+    }
+
     private FriendRequest decide(long actorId, long requestId, FriendRequestPolicy.Action action) {
         return database.inTransaction(connection -> {
             FriendRequest existing = requests.find(connection, requestId).orElseThrow(

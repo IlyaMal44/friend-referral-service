@@ -10,7 +10,8 @@ public final class FriendRequestPolicy {
 
     public enum Action {
         ACCEPT,
-        REJECT
+        REJECT,
+        CANCEL
     }
 
     public enum Effect {
@@ -24,6 +25,7 @@ public final class FriendRequestPolicy {
             case PENDING -> Effect.APPLY;
             case ACCEPTED -> action == Action.ACCEPT ? Effect.NO_OP : Effect.CONFLICT;
             case REJECTED -> action == Action.REJECT ? Effect.NO_OP : Effect.CONFLICT;
+            case CANCELLED -> action == Action.CANCEL ? Effect.NO_OP : Effect.CONFLICT;
         };
     }
 }
